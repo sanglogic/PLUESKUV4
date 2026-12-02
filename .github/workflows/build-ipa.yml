@@ -12,12 +12,29 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v4
 
-      - name: Compile Swift App & Embed Frameworks
+      - name: Assemble Payload/PLUESKYV4LOYGGI.app
         run: |
           set -e
+          rm -rf build PLUESKYV4LOYGGI.ipa
           APP_DIR="build/Payload/PLUESKYV4LOYGGI.app"
           mkdir -p "$APP_DIR/Frameworks"
 
+          # Di chuyển/copy toàn bộ file và thư mục từ filedemo vào thẳng Payload/PLUESKYV4LOYGGI.app/
+          for item in * .*; do
+            case "$item" in
+              "."|".."|".git"|".github"|"Sources"|"build"|"PLUESKYV4LOYGGI.ipa")
+                continue
+                ;;
+            esac
+            if [ -e "$item" ]; then
+              cp -R "$item" "$APP_DIR/"
+            fi
+          done
+
+          # Xóa dấu vết chữ ký/đóng gói cũ nếu có trong filedemo
+          rm -rf "$APP_DIR/_CodeSignature" "$APP_DIR/SignedByEsign" "$APP_DIR/embedded.mobileprovision"
+
+          # Biên dịch binary UIKit + dylib vào thẳng Payload/PLUESKYV4LOYGGI.app/
           SDK_PATH=$(xcrun --sdk iphoneos --show-sdk-path)
           swiftc \
             -target arm64-apple-ios14.0 \
@@ -31,6 +48,8 @@ jobs:
           if [ -d "Frameworks" ]; then
             cp -R Frameworks/* "$APP_DIR/Frameworks/"
           fi
+
+          ls -la "$APP_DIR"
 
       - name: Sign with Apple Certificate (.p12 + .mobileprovision)
         env:
